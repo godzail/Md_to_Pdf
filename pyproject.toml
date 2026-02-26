@@ -1,0 +1,41 @@
+[project]
+name = "md2pdf"
+version = "0.1.0"
+description = "MD to PDF converter"
+requires-python = "==3.14.*"
+dependencies = [
+  "cachetools",
+  "humanize",
+  "loguru",
+  "markdown-pdf",
+  "orjson",
+  "pydantic_settings",
+  "python-dateutil",
+  "tabulate",
+  "tqdm",
+  "tzdata",
+  "wrapt",
+]
+
+[dependency-groups]
+dev = [
+  "pandas-stubs",
+  "pyinstaller",
+  "pytest",
+  "pytest-cov",
+  "pytest-env",
+  "pytest-randomly",
+  "pytest-sugar",
+  "pytest-xdist",
+  "types-beautifulsoup4",
+  "types-cachetools",
+  "types-openpyxl",
+  "types-python-dateutil",
+  "types-tabulate",
+  "watchfiles",
+]
+
+# true if you want to use this index as default
+
+[tool.ty.environment]
+python = ".venv"

@@ -1,0 +1,10 @@
+{
+    "MD033": {
+        "allowed_elements": [
+            "span",
+            "sup"
+        ]
+    },
+    "MD013": false,
+    "MD056": false
+}

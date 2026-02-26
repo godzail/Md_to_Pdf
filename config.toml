@@ -1,0 +1,8 @@
+# Configuration for Projects Update
+version = "0.1"
+md_folder_path = "data"
+pdf_folder_path = "data/pdf"
+
+[logging]
+# Set the logging level (e.g., DEBUG, INFO, WARNING, ERROR, CRITICAL)
+level = "DEBUG"
