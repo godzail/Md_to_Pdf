@@ -156,6 +156,7 @@ def convert_md_file(  # noqa: PLR0913
     toc_level: int = 2,
     optimize: bool = True,
     user_css: str | None = None,
+    use_default_css: bool = True,
     image_root: Path | None = None,
 ) -> Path:
     """Convert a single markdown file to PDF.
@@ -181,7 +182,12 @@ def convert_md_file(  # noqa: PLR0913
     output_path = md_path.with_suffix(".pdf") if output_path is None else Path(output_path).expanduser().resolve()
 
     # merge default styles with any user-provided CSS
-    css = _default_css() if user_css is None else _default_css() + "\n" + user_css
+    css_parts: list[str] = []
+    if use_default_css:
+        css_parts.append(_default_css())
+    if user_css:
+        css_parts.append(user_css)
+    css: str | None = "\n".join(css_parts) if css_parts else None
 
     # resolve image root: default to the markdown file's own directory so that
     # relative image paths like `![x](img/photo.jpg)` work out of the box.

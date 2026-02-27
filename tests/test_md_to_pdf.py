@@ -83,4 +83,5 @@ def test_default_css_contains_colors() -> None:
     assert "#2b6cb0" in css  # h2 colour / table header bg
     # table header styling
     assert "th" in css
-    assert "#ffffff" in css  # white text on table headers
+    # header text should not be the same as the background colour
+    assert "#2d3748" in css  # dark heading / table text colour

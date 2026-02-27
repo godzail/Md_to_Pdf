@@ -34,7 +34,7 @@ pyinstaller --name="$name" \
             --noconfirm \
             --noupx \
             --optimize=2 \
-            --icon="scheda.png" \
+            --icon="md2pdf.ico" \
             --hidden-import loguru \
             --additional-hooks-dir=. \
             _main.py

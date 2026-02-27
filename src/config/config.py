@@ -30,20 +30,45 @@ class LoggingConfig(BaseModel):
         return upper
 
 
+class ConversionConfig(BaseModel):
+    """Default conversion options applied to every file processed by the runner.
+
+    All fields correspond to the matching CLI flags on ``_main.py`` and
+    ``src/md_to_pdf.py``.  CLI flags always take precedence when provided.
+
+    Parameters:
+    - recursive: Recurse into subdirectories (default: True).
+    - toc_level: Maximum heading level included in the TOC; 0 disables it (default: 2).
+    - optimize: Enable PDF optimization (default: True).
+    - css_file: Path to an extra CSS file appended to the default styles (default: None).
+    - use_default_style: Inject the built-in colour/typography CSS (default: True).
+    - image_root: Base directory for resolving relative image paths (default: None, each file's parent).
+    """
+
+    recursive: bool = True
+    toc_level: int = 2
+    optimize: bool = True
+    css_file: str | None = None
+    use_default_style: bool = True
+    image_root: str | None = None
+
+
 class Settings(BaseModel):
     """Settings for the application, loaded from TOML configuration.
 
     Parameters:
     - version: Application version.
-    - prog: ProgConfig section for ISO sheet generation.
-    - xls_rif: XlsRifConfig section for Excel cell references.
+    - md_folder_path: Source directory for markdown files.
+    - pdf_folder_path: Destination directory for generated PDFs.
     - logging: LoggingConfig section for log level control.
+    - conversion: ConversionConfig section for PDF conversion defaults.
     """
 
     version: str
     md_folder_path: str
     pdf_folder_path: str
     logging: LoggingConfig = LoggingConfig()
+    conversion: ConversionConfig = ConversionConfig()
 
     @classmethod
     def from_toml(cls, config_path: str = "config.toml") -> "Settings":
@@ -67,7 +92,9 @@ class Settings(BaseModel):
         with config.open("rb") as f:
             config_data = tomllib.load(f)
 
-        config_data["logging"] = LoggingConfig(**config_data["logging"])
+        config_data["logging"] = LoggingConfig(**config_data.get("logging", {}))
+        if "conversion" in config_data:
+            config_data["conversion"] = ConversionConfig(**config_data["conversion"])
 
         return cls(**config_data)
 

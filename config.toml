@@ -1,8 +1,17 @@
 # Configuration for Projects Update
 version = "0.1"
-md_folder_path = "data"
-pdf_folder_path = "data/pdf"
+md_folder_path = "docs"
+pdf_folder_path = "docs"
 
 [logging]
 # Set the logging level (e.g., DEBUG, INFO, WARNING, ERROR, CRITICAL)
 level = "DEBUG"
+
+[conversion]
+# Conversion defaults — all values can be overridden by CLI flags.
+recursive = false  # recurse into subdirectories
+toc_level = 2  # TOC heading depth; 0 to disable
+optimize = true  # PDF optimisation
+# css_file = ""          # optional path to an extra CSS file
+use_default_style = true  # inject built-in typography/colour CSS
+# image_root = ""        # base directory for relative image paths
