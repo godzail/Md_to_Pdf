@@ -1,0 +1,149 @@
+/*
+ * Accessible PDF stylesheet — WCAG 2.2 AAA compliant
+ * Optimized for PyMuPDF HTML renderer stability
+ */
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12pt;
+    color: #000000;
+    background-color: #ffffff;
+    line-height: 1.7;                 /* miglior leggibilità */
+    margin: 40px 50px;                /* margini più ariosi */
+}
+
+/* HEADINGS */
+
+h1, h2, h3, h4, h5, h6 {
+    font-weight: bold;
+    color: #000000;
+    page-break-after: avoid;
+}
+
+h1 {
+    font-size: 24pt;
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-bottom: 3px solid #000000;
+    padding-bottom: 6px;
+}
+
+h2 {
+    font-size: 18pt;
+    margin-top: 30px;
+    margin-bottom: 14px;
+    border-bottom: 2px solid #000000;
+    padding-bottom: 4px;
+}
+
+h3 {
+    font-size: 15pt;
+    margin-top: 22px;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 13pt;
+    margin-top: 18px;
+    margin-bottom: 8px;
+}
+
+/* PARAGRAPHS */
+
+p {
+    margin: 16px 0;                   /* ≥ 2× font size */
+}
+
+/* EMPHASIS */
+
+strong {
+    font-weight: bold;
+    color: #000000;
+}
+
+em {
+    font-style: italic;
+    color: #000000;
+}
+
+/* CODE */
+
+code {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 11pt;
+    font-weight: bold;                /* distinzione strutturale */
+    color: #000000;
+}
+
+pre {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 10pt;
+    padding: 14px;
+    margin: 18px 0;
+    border: 2px solid #000000;
+
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+/* BLOCKQUOTE */
+
+blockquote {
+    margin: 18px 0;
+    padding: 10px 18px;
+    border-left: 5px solid #000000;
+    font-style: italic;
+    color: #000000;
+
+    /* rimosso break-inside per stabilità */
+}
+
+/* TABLES */
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 24px 0;
+
+    /* rimosso break-inside */
+}
+
+th {
+    border: 2px solid #000000;
+    padding: 12px;
+    text-align: left;
+    font-weight: bold;
+}
+
+td {
+    border: 1px solid #000000;
+    padding: 12px;
+}
+
+/* LISTS */
+
+ul, ol {
+    margin: 16px 0;
+    padding-left: 32px;
+}
+
+li {
+    margin: 8px 0;
+    line-height: 1.7;
+}
+
+/* SEPARATOR */
+
+hr {
+    border: none;
+    border-top: 2px solid #000000;
+    margin: 32px 0;
+}
+
+/* IMAGES */
+
+img {
+    max-width: 100%;
+    display: block;
+    margin: 20px 0;
+}

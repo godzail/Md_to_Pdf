@@ -7,11 +7,16 @@ from pathlib import Path
 from loguru import logger
 
 from src.config.config import ConversionConfig, configure_logging, get_cached_settings
-from src.md_to_pdf import convert_md_file
+from src.md_to_pdf import _add_common_cli_args, convert_md_file
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    """Build and return the CLI argument parser."""
+    """Construct the command-line argument parser used by :func:`main`.
+
+    Returns:
+    - An :class:`argparse.ArgumentParser` configured with all supported
+      options.
+    """
     parser = argparse.ArgumentParser(
         description="Convert markdown files from an input folder to a PDF output folder.",
     )
@@ -30,59 +35,34 @@ def _build_parser() -> argparse.ArgumentParser:
         default="config.toml",
         help="Path to TOML config file (default: %(default)s).",
     )
-    parser.add_argument(
-        "-n",
-        "--non-recursive",
-        action="store_true",
-        default=False,
-        help="Only convert top-level .md files; do not recurse into subdirectories.",
-    )
-    parser.add_argument(
-        "--toc-level",
-        type=int,
-        default=None,
-        metavar="N",
-        help="Max heading level included in the TOC (0 to disable). Overrides config default.",
-    )
-    parser.add_argument(
-        "--no-optimize",
-        action="store_true",
-        default=False,
-        help="Disable PDF optimization.",
-    )
-    parser.add_argument(
-        "--css-file",
-        default=None,
-        metavar="PATH",
-        help="CSS file whose contents are appended to the default styles.",
-    )
-    parser.add_argument(
-        "--no-default-style",
-        action="store_true",
-        default=False,
-        help="Do not inject the bundled default CSS styles.",
-    )
-    parser.add_argument(
-        "--image-root",
-        default=None,
-        metavar="PATH",
-        help="Base directory for resolving relative image paths (default: each file's parent).",
-    )
+    _add_common_cli_args(parser)
     return parser
 
 
 def _resolve_conversion_opts(
     args: argparse.Namespace,
     conv: ConversionConfig,
-) -> tuple[bool, int, bool, bool, str | None, Path | None]:
-    """Merge CLI flags with config defaults; CLI always wins.
+) -> tuple[bool, int, bool, bool, bool, str | None, Path | None]:
+    """Combine command-line arguments with configuration defaults.
 
-    Returns ``(recursive, toc_level, optimize, use_default_css, user_css, image_root)``.
+    Command line options always take precedence over values read from the
+    TOML configuration file.  The returned tuple mirrors the parameters used
+    by :func:`src.md_to_pdf.convert_md_file`.
+
+    Parameters:
+    - args: Parsed namespace returned by ``argparse``.
+    - conv: ConversionConfig instance from the application settings.
+
+    Returns:
+    - A 7-element tuple ``(recursive, toc_level, optimize, use_default_css,
+      accessible, user_css, image_root)`` suitable for passing directly to
+      :func:`src.md_to_pdf.convert_md_file`.
     """
     recursive: bool = conv.recursive and not args.non_recursive
     toc_level: int = args.toc_level if args.toc_level is not None else conv.toc_level
     optimize: bool = conv.optimize and not args.no_optimize
     use_default_css: bool = conv.use_default_style and not args.no_default_style
+    accessible: bool = args.accessible or conv.accessible
 
     css_file_path: str | None = args.css_file or conv.css_file
     user_css: str | None = Path(css_file_path).read_text(encoding="utf-8") if css_file_path else None
@@ -90,15 +70,24 @@ def _resolve_conversion_opts(
     image_root_str: str | None = args.image_root or conv.image_root
     image_root: Path | None = Path(image_root_str) if image_root_str else None
 
-    return recursive, toc_level, optimize, use_default_css, user_css, image_root
+    return recursive, toc_level, optimize, use_default_css, accessible, user_css, image_root
 
 
 def main() -> None:
-    """Load settings and convert markdown files.
+    """Top-level entry point invoked when running ``python -m md_to_pdf``.
+
+    This function parses command-line arguments, reads the configuration file
+    (via :func:`src.config.config.get_cached_settings`), configures logging,
+    and iterates over every markdown file in the input directory performing a
+    conversion using :func:`src.md_to_pdf.convert_md_file`.
 
     CLI arguments always take precedence over configuration-file values, which
     in turn override the hard-coded defaults in
     :class:`src.config.config.ConversionConfig`.
+
+    Returns:
+    - ``None``.  Errors are reported via the application logger or written to
+      ``stderr`` for fatal configuration problems.
     """
     args = _build_parser().parse_args()
 
@@ -113,8 +102,9 @@ def main() -> None:
     pdf_dir = Path(args.pdf_folder or settings.pdf_folder_path).resolve()
 
     try:
-        recursive, toc_level, optimize, use_default_css, user_css, image_root = _resolve_conversion_opts(
-            args, settings.conversion
+        recursive, toc_level, optimize, use_default_css, accessible, user_css, image_root = _resolve_conversion_opts(
+            args,
+            settings.conversion,
         )
     except OSError as exc:
         logger.error("Failed to read CSS file: {}", exc)
@@ -137,6 +127,11 @@ def main() -> None:
     for md_file in md_files:
         rel_path = md_file.relative_to(md_dir)
         pdf_file = pdf_dir / rel_path.with_suffix(".pdf")
+
+        # if file exists, remove first
+        if pdf_file.exists():
+            pdf_file.unlink()
+
         pdf_file.parent.mkdir(parents=True, exist_ok=True)
 
         try:
@@ -147,6 +142,7 @@ def main() -> None:
                 optimize=optimize,
                 user_css=user_css,
                 use_default_css=use_default_css,
+                accessible=accessible,
                 image_root=image_root,
             )
             logger.info("Converted: {} -> {}", md_file.name, pdf_file.name)

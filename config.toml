@@ -1,5 +1,5 @@
 # Configuration for Projects Update
-version = "0.1"
+version = "1.0"
 md_folder_path = "docs"
 pdf_folder_path = "docs"
 
@@ -12,6 +12,7 @@ level = "DEBUG"
 recursive = false  # recurse into subdirectories
 toc_level = 2  # TOC heading depth; 0 to disable
 optimize = true  # PDF optimisation
-# css_file = ""          # optional path to an extra CSS file
+# css_file = ""  # optional path to an extra CSS file (appended to built-in styles)
 use_default_style = true  # inject built-in typography/colour CSS
-# image_root = ""        # base directory for relative image paths
+accessible = false  # use WCAG 2.2 accessible stylesheet instead of the default
+# image_root = ""           # base directory for relative image paths

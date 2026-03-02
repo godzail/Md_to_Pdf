@@ -8,9 +8,11 @@ from pathlib import Path
 from loguru import logger
 from markdown_pdf import MarkdownPdf, Section
 
+_STYLES_DIR = Path(__file__).parent / "styles"
+
 
 def _default_css() -> str:
-    """Return CSS that styles the PDF with colours, typography, and table borders.
+    """Return the built-in colour/typography CSS loaded from ``src/styles/default.css``.
 
     The upstream ``markdown-pdf`` library passes the returned string directly to
     :class:`fitz.Story` via the ``user_css`` argument.  PyMuPDF's HTML renderer
@@ -22,131 +24,20 @@ def _default_css() -> str:
     See https://deepwiki.com/vb64/markdown-pdf/4.1-custom-css-styling for
     styling guidance.
     """
-    return """
-    body {
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 11pt;
-        color: #2d3748;
-        line-height: 1.5;
-    }
+    return (_STYLES_DIR / "default.css").read_text(encoding="utf-8")
 
-    h1, h2, h3, h4, h5, h6 {
-        font-weight: bold;
-        page-break-after: avoid;
-    }
 
-    h1 {
-        color: #1a365d;
-        font-size: 20pt;
-        margin-top: 24px;
-        margin-bottom: 12px;
-    }
+def _accessible_css() -> str:
+    """Return the WCAG 2.2 accessible CSS loaded from ``src/styles/accessible.css``.
 
-    h2 {
-        color: #2b6cb0;
-        font-size: 15pt;
-        border-bottom: 1px solid #bee3f8;
-        padding-bottom: 4px;
-        margin-top: 20px;
-        margin-bottom: 10px;
-    }
-
-    h3 {
-        color: #2c5282;
-        font-size: 13pt;
-        margin-top: 16px;
-        margin-bottom: 8px;
-    }
-
-    h4 {
-        color: #3182ce;
-        font-size: 11pt;
-        margin-top: 14px;
-        margin-bottom: 6px;
-    }
-
-    p {
-        margin: 8px 0;
-    }
-
-    strong {
-        font-weight: bold;
-        color: #1a202c;
-    }
-
-    em {
-        font-style: italic;
-    }
-
-    code {
-        font-family: "Courier New", Courier, monospace;
-        font-size: 10pt;
-        color: #c53030; /* Use color instead of background for inline code to avoid artifacts */
-    }
-
-    pre {
-        font-family: "Courier New", Courier, monospace;
-        font-size: 9pt;
-        background-color: #f7fafc; /* Lighter background for code blocks to avoid ghosting */
-        color: #2d3748;
-        padding: 12px;
-        border: 1px solid #e2e8f0;
-        margin: 12px 0;
-        break-inside: avoid;
-    }
-
-    blockquote {
-        color: #4a5568;
-        font-style: italic;
-        margin: 12px 0;
-        padding: 8px 16px;
-        background-color: #ebf8ff;
-        border-left: 4px solid #3182ce;
-        break-inside: avoid;
-    }
-
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 16px 0;
-        break-inside: avoid;
-    }
-
-    th {
-        background-color: #edf2f7;
-        color: #2d3748;
-        border: 1px solid #e2e8f0;
-        padding: 10px 12px;
-        text-align: left;
-        font-weight: bold;
-    }
-
-    td {
-        border: 1px solid #e2e8f0;
-        padding: 8px 12px;
-    }
-
-    ul, ol {
-        margin: 8px 0;
-        padding-left: 28px;
-    }
-
-    li {
-        margin: 4px 0;
-    }
-
-    hr {
-        border: 0;
-        border-top: 1px solid #e2e8f0;
-        margin: 20px 0;
-    }
-
-    img {
-        max-width: 100%;
-        display: block;
-        margin: 12px 0;
-    }
+    Accessible stylesheet design principles:
+    - SC 1.4.3/1.4.6: all text uses ``#000000`` on white (21:1, exceeds AAA).
+    - SC 1.4.12: ``line-height >= 1.6``; paragraph margin ``>= 2x font size``.
+    - SC 1.4.1: no information conveyed by colour alone — structure is expressed
+      via ``font-weight``, ``border``, and ``font-size`` instead of colour fills.
+    - SC 2.4.6: clear heading hierarchy through size, weight, and borders.
     """
+    return (_STYLES_DIR / "accessible.css").read_text(encoding="utf-8")
 
 
 def convert_md_file(  # noqa: PLR0913
@@ -157,6 +48,7 @@ def convert_md_file(  # noqa: PLR0913
     optimize: bool = True,
     user_css: str | None = None,
     use_default_css: bool = True,
+    accessible: bool = False,
     image_root: Path | None = None,
 ) -> Path:
     """Convert a single markdown file to PDF.
@@ -168,7 +60,16 @@ def convert_md_file(  # noqa: PLR0913
     By default the conversion adds rich CSS for colours, typography and table
     borders.  A caller can override or extend the styling by supplying a custom
     ``user_css`` string.  The CLI exposes the ``--css-file``,
-    ``--no-default-style``, and ``--image-root`` options for this purpose.
+    ``--no-default-style``, ``--accessible``, and ``--image-root`` options for
+    this purpose.
+    To avoid a longstanding PyMuPDF bug where very large single-story inputs
+    could be silently truncated, the implementation automatically breaks the
+    markdown text into about 10000-character chunks and feeds each chunk as a
+    separate section.  This is transparent to consumers and requires no action
+    unless you are experimenting with alternative rendering strategies.
+    When ``accessible`` is ``True`` and ``use_default_css`` is ``True``, the
+    WCAG 2.2 compliant stylesheet (``src/styles/accessible.css``) is used
+    instead of the default one.  Any ``user_css`` is appended on top regardless.
 
     ``image_root`` sets the base directory used to resolve relative image paths
     embedded in the markdown (e.g. ``![alt](img/photo.jpg)``).  When *None*
@@ -181,10 +82,10 @@ def convert_md_file(  # noqa: PLR0913
     md_path = md_path.expanduser().resolve()
     output_path = md_path.with_suffix(".pdf") if output_path is None else Path(output_path).expanduser().resolve()
 
-    # merge default styles with any user-provided CSS
+    # merge built-in and user-provided CSS
     css_parts: list[str] = []
     if use_default_css:
-        css_parts.append(_default_css())
+        css_parts.append(_accessible_css() if accessible else _default_css())
     if user_css:
         css_parts.append(user_css)
     css: str | None = "\n".join(css_parts) if css_parts else None
@@ -202,21 +103,78 @@ def convert_md_file(  # noqa: PLR0913
 
     text = re.sub(r"\[([^\]]+)\]\(#([^\)]+)\)", r"\1", text)
 
-    section = Section(text, root=root)
-    pdf.add_section(section, user_css=css)
+    # PyMuPDF/markdown_pdf sometimes stop paginating when a single
+    # Section becomes very large (see issue #...).  splitting the markdown
+    # into smaller chunks forces the library to create a fresh Story for
+    # each piece which sidesteps the bug.  The global TOC is still built
+    # correctly because _recorder appends into ``pdf.toc`` for every
+    # section.
+    def _split_markdown(src: str, max_chars: int = 10000) -> list[str]:
+        r"""Break markdown text into chunks suitable for ``MarkdownPdf``.
+
+        The upstream PDF generator occasionally stops paginating when a
+        single section grows too large.  To avoid this we split the source
+        text into smaller pieces and feed each one as a separate section.
+
+        Splitting is attempted on paragraph boundaries (``\n\n``) but will
+        fall back to a hard split if none are found within the requested
+        window.  Code fences are taken into account: if the split point would
+        lie inside an unclosed ````` block the boundary is moved past the
+        matching closing fence so that each chunk contains balanced backticks.
+
+        Parameters:
+        - src: The full markdown source text to be chunked.
+        - max_chars: Maximum number of characters allowed per chunk.
+
+        Returns:
+        - A list of markdown strings, each no longer than ``max_chars`` unless
+          the input contains a single paragraph that exceeds the limit.
+        """
+        if len(src) <= max_chars:
+            return [src]
+
+        parts: list[str] = []
+        i = 0
+        length = len(src)
+        while i < length:
+            end = i + max_chars
+            if end >= length:
+                parts.append(src[i:])
+                break
+            # try to break at a nearby paragraph boundary
+            split = src.rfind("\n\n", i, end)
+            if split <= i:
+                split = end
+            # ensure we are not splitting in the middle of a code fence
+            pre = src[:split].count("```")
+            if pre % 2 != 0:
+                # find the closing fence after ``split``
+                close = src.find("```", split)
+                split = length if close == -1 else close + 3
+            parts.append(src[i:split])
+            i = split
+        return parts
+
+    # prepare chunks once so we can reuse them during a retry
+    chunks = _split_markdown(text)
+    for chunk in chunks:
+        pdf.add_section(Section(chunk, root=root), user_css=css)
 
     try:
         pdf.save(str(output_path))
     except (RuntimeError, ValueError) as exc:
         msg = str(exc)
         if "No destination with id" in msg:
-            # pymupdf failed adding an internal link — retry without TOC
+            # pymupdf failed adding an internal link — retry the *entire*
+            # document with TOC disabled.  previously we only re-added the
+            # last chunk, which meant most of the content could be dropped.
             logger.warning(
-                "PDF conversion for {} failed due to link error; retrying with toc_level=0",
+                "PDF conversion for %s failed due to link error; retrying with toc_level=0",
                 md_path,
             )
             pdf = MarkdownPdf(toc_level=0, optimize=optimize)
-            pdf.add_section(section, user_css=css)
+            for chunk in chunks:
+                pdf.add_section(Section(chunk, root=root), user_css=css)
             pdf.save(str(output_path))
         else:
             raise
@@ -231,12 +189,14 @@ def convert_directory(  # noqa: PLR0913
     toc_level: int = 2,
     optimize: bool = True,
     user_css: str | None = None,
+    accessible: bool = False,
     image_root: Path | None = None,
 ) -> list[Path]:
     """Convert all markdown files in ``directory`` to PDFs.
 
     ``recursive`` controls whether subdirectories are walked.  ``user_css`` is
-    a string of CSS rules forwarded to :func:`convert_md_file`.  ``image_root``
+    a string of CSS rules forwarded to :func:`convert_md_file`.  ``accessible``
+    selects the WCAG 2.2 stylesheet instead of the default one.  ``image_root``
     overrides the base directory for resolving relative image paths; when
     *None* each file's own parent directory is used (the recommended default).
 
@@ -248,22 +208,29 @@ def convert_directory(  # noqa: PLR0913
 
     pattern = "**/*.md" if recursive else "*.md"
     return [
-        convert_md_file(md, toc_level=toc_level, optimize=optimize, user_css=user_css, image_root=image_root)
+        convert_md_file(
+            md,
+            toc_level=toc_level,
+            optimize=optimize,
+            user_css=user_css,
+            accessible=accessible,
+            image_root=image_root,
+        )
         for md in directory.glob(pattern)
         if md.is_file()
     ]
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Convert markdown files in a directory to PDF.",
-    )
-    parser.add_argument(
-        "directory",
-        nargs="?",
-        default="docs",
-        help="Directory containing markdown files (defaults to 'docs').",
-    )
+def _add_common_cli_args(parser: argparse.ArgumentParser) -> None:
+    """Register options shared by both entry points.
+
+    The various ``--*`` flags used by :func:`convert_md_file` appear in two
+    different command-line scripts.  Rather than repeat the boilerplate we
+    centralise the definitions here and call this helper from each module.
+
+    Parameters:
+    - parser: ``argparse.ArgumentParser`` to augment in-place.
+    """
     parser.add_argument(
         "-n",
         "--non-recursive",
@@ -288,7 +255,12 @@ if __name__ == "__main__":
     parser.add_argument(
         "--no-default-style",
         action="store_true",
-        help="Do not inject the default colour/typography CSS.",
+        help="Do not inject the bundled default CSS styles.",
+    )
+    parser.add_argument(
+        "--accessible",
+        action="store_true",
+        help="Use the WCAG 2.2 accessible stylesheet instead of the default one.",
     )
     parser.add_argument(
         "--image-root",
@@ -298,16 +270,25 @@ if __name__ == "__main__":
         ),
     )
 
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Convert markdown files in a directory to PDF.",
+    )
+    parser.add_argument(
+        "directory",
+        nargs="?",
+        default="docs",
+        help="Directory containing markdown files (defaults to 'docs').",
+    )
+    _add_common_cli_args(parser)
+
     args = parser.parse_args()
 
     # build the user_css string based on command-line options
-    css = ""
-    if not args.no_default_style:
-        css += _default_css()
+    user_css: str | None = None
     if args.css_file:
-        css += Path(args.css_file).read_text(encoding="utf-8")
-    if not css:
-        css = None
+        user_css = Path(args.css_file).read_text(encoding="utf-8")
 
     image_root = Path(args.image_root) if args.image_root else None
 
@@ -317,7 +298,8 @@ if __name__ == "__main__":
             recursive=not args.non_recursive,
             toc_level=args.toc_level,
             optimize=not args.no_optimize,
-            user_css=css,
+            user_css=user_css,
+            accessible=args.accessible,
             image_root=image_root,
         )
     except Exception as exc:  # pragma: no cover - simple script

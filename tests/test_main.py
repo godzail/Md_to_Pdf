@@ -1,5 +1,6 @@
 """Tests for the command-line entry point (_main.py)."""
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import pytest
 
 # importing here after patching in tests below to avoid import-time side
 # effects; tests will call the main function via direct import
-from _main import main
+from _main import _build_parser, main
 from src.config.config import Settings
 
 
@@ -72,6 +73,33 @@ def test_main_uses_configuration(tmp_path, monkeypatch):
     assert calls[0][0].resolve() == (src / "a.md").resolve()
     assert calls[0][1] is not None
     assert calls[0][1].resolve() == (dst / "a.pdf").resolve()
+
+
+def test_parsers_share_common_args() -> None:
+    """Both entry point parsers register the same set of conversion flags."""
+    from src.md_to_pdf import _add_common_cli_args
+
+    common_opts = [
+        "--css-file",
+        "--no-default-style",
+        "--accessible",
+        "--image-root",
+        "--toc-level",
+        "-n",
+        "--non-recursive",
+        "--no-optimize",
+    ]
+
+    # helper-only parser
+    p = argparse.ArgumentParser()
+    _add_common_cli_args(p)
+    for opt in common_opts:
+        assert any(opt in action.option_strings for action in p._actions), f"{opt} missing from helper parser"
+
+    # main parser should also include the common options
+    parser2 = _build_parser()
+    for opt in common_opts:
+        assert any(opt in action.option_strings for action in parser2._actions), f"{opt} missing from _main parser"
 
 
 def test_main_overrides_paths(tmp_path, monkeypatch):

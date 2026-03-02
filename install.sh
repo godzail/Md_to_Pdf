@@ -37,6 +37,7 @@ pyinstaller --name="$name" \
             --icon="md2pdf.ico" \
             --hidden-import loguru \
             --additional-hooks-dir=. \
+            --add-data "src/styles;src/styles" \
             _main.py
 
 # ensure the dist output directory exists before copying files

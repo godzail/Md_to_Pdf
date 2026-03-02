@@ -40,8 +40,9 @@ class ConversionConfig(BaseModel):
     - recursive: Recurse into subdirectories (default: True).
     - toc_level: Maximum heading level included in the TOC; 0 disables it (default: 2).
     - optimize: Enable PDF optimization (default: True).
-    - css_file: Path to an extra CSS file appended to the default styles (default: None).
+    - css_file: Path to an extra CSS file appended to the built-in styles (default: None).
     - use_default_style: Inject the built-in colour/typography CSS (default: True).
+    - accessible: Use the WCAG 2.2 accessible stylesheet instead of the default one (default: False).
     - image_root: Base directory for resolving relative image paths (default: None, each file's parent).
     """
 
@@ -50,6 +51,7 @@ class ConversionConfig(BaseModel):
     optimize: bool = True
     css_file: str | None = None
     use_default_style: bool = True
+    accessible: bool = False
     image_root: str | None = None
 
 
