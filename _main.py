@@ -3,11 +3,17 @@
 import argparse
 import sys
 from pathlib import Path
+from platform import platform
 
 from loguru import logger
 
 from src.config.config import ConversionConfig, configure_logging, get_cached_settings
 from src.md_to_pdf import _add_common_cli_args, convert_md_file
+
+if platform == "win32":
+    import ctypes
+
+    ctypes.windll.kernel32.SetDllDirectoryW(None)
 
 
 def _build_parser() -> argparse.ArgumentParser:
